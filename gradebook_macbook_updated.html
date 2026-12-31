@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Semester gradebook</title>
+<meta name="claude:search" content="A one-student grade report with a banner picture across the top. In edit mode a teacher uploads a banner, picks a class name and a final letter grade for each semester from Autumn 2024 to Autumn 2026, including summers. In view mode it shows a clean read-only report card for the student. Failing is shown as E. Scarlet and gray theme. Similar to a transcript or report card.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: one centered column. Banner picture on top, then name, then semester cards. Grey ground, accent color comes from the banner picture. */
+  :root {
+    --ah: 0;
+    --as: 100%;
+    --head-bg: #62676d;
+    --head-ink: #ffffff;
+    --bg: #d6d9dd;
+    --surface: #e9ebee;
+    --surface-2: #dde0e4;
+    --ink: #1c2025;
+    --ink-2: #4f5760;
+    --line: #bcc1c8;
+    --accent: hsl(var(--ah) var(--as) 37%);
+    --accent-ink: #ffffff;
+    --good: #1f6d40;
+    --good-bg: #cfe6d7;
+    --mid: #7c5200;
+    --mid-bg: #eddfb3;
+    --bad: #9a3322;
+    --bad-bg: #eecfc7;
+    --blue: #25598f;
+    --blue-bg: #cddff0;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1e21; --surface: #272b30; --surface-2: #30353b; --ink: #e6e9ec; --ink-2: #a2aab3;
+      --line: #3e454d; --accent: hsl(var(--ah) var(--as) 65%); --accent-ink: #0e1214;
+      --good: #7bd49c; --good-bg: #20382a; --mid: #e8c36a; --mid-bg: #3c3418;
+      --bad: #f09a88; --bad-bg: #44231d; --blue: #8fc0f0; --blue-bg: #1f3248;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1e21; --surface: #272b30; --surface-2: #30353b; --ink: #e6e9ec; --ink-2: #a2aab3;
+    --line: #3e454d; --accent: hsl(var(--ah) var(--as) 65%); --accent-ink: #0e1214;
+    --good: #7bd49c; --good-bg: #20382a; --mid: #e8c36a; --mid-bg: #3c3418;
+    --bad: #f09a88; --bad-bg: #44231d; --blue: #8fc0f0; --blue-bg: #1f3248;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { width: 100%; max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-family: var(--font-display); font-weight: 700; font-size: 32px; line-height: 1.15; margin: 4px 0 2px; overflow-wrap: anywhere; }
+  .sub { color: var(--ink-2); }
+  button:focus-visible, input:focus-visible, select:focus-visible, label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .btn { font: 600 13px var(--font-body); border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 13px; border-radius: 6px; cursor: pointer; display: inline-block; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); padding: 6px 9px; }
+  .btn.quiet:hover { color: var(--bad); }
+
+  .editbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--ink); border-radius: 8px; padding: 10px 14px; }
+  .editbar b { font-weight: 600; }
+  #status { font-size: 12px; color: var(--ink-2); }
+  .editbar .right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .banner { position: relative; width: 100%; aspect-ratio: 4.5 / 1; min-height: 105px; max-height: 190px; border-radius: 8px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); }
+  .banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .banner-empty { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-2); border-style: dashed; padding: 12px; }
+  .banner-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .banner-tools .pos { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .banner-tools input[type="range"] { width: 140px; padding: 0; accent-color: var(--accent); }
+  input[type="file"].visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  input[type="text"], input:not([type]), select { font: 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+  input.name-input { font-family: var(--font-display); font-weight: 600; font-size: 20px; width: 100%; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panel h2 { font-family: var(--font-display); font-size: 17px; margin: 0; }
+  .term-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .term-head .count { color: var(--ink-2); font-size: 13px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .row select.cls { flex: 1 1 220px; }
+  .row select.grd { flex: 0 0 130px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { display: inline-flex; align-items: center; gap: 2px; background: var(--surface-2); border-radius: 999px; padding: 3px 4px 3px 12px; font-size: 14px; }
+  .tag button { border: 0; background: transparent; color: var(--ink-2); cursor: pointer; border-radius: 999px; width: 24px; height: 24px; font-size: 13px; }
+  .tag button:hover { color: var(--bad); }
+  .add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .add-row input { flex: 1 1 220px; }
+  .hint { color: var(--ink-2); font-size: 13px; }
+
+  input[type="password"] { font: 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+  .login-card { width: 100%; max-width: 380px; margin: 8px auto 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+  .login-card h1 { margin: 0 0 4px; }
+  .login-card .btn { padding: 10px 13px; font-size: 14px; }
+  .report { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  @media (max-width: 760px) { .report { grid-template-columns: 1fr; } }
+  .login-card { border-top: 4px solid var(--accent); }
+  .term h2 { background: var(--head-bg); color: var(--head-ink); border-left: 5px solid var(--accent); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --head-bg: #3a4046; --head-ink: #e6e9ec; } }
+  :root[data-theme="dark"] { --head-bg: #3a4046; --head-ink: #e6e9ec; }
+  .term h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+  .tgpa { font-family: var(--font-body); font-size: 13px; font-weight: 600; }
+  .count .tgpa { color: var(--accent); font-weight: 700; margin-right: 10px; }
+  .gpa-card { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: flex-end; margin-top: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 8px; }
+  .gpa-card .k { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
+  .gpa-card .v { font-family: var(--font-display); font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .gpa-card .v.small { font-size: 22px; }
+  .cr { display: block; font-size: 12px; color: var(--ink-2); font-weight: 400; }
+  .row select.crd { flex: 0 0 120px; }
+  @media (max-width: 560px) { .row select.crd { flex: 1 1 100px; } }
+  .transcript-header { padding: 4px 0 2px; border-bottom: 2px solid var(--accent); }
+  .transcript-kicker { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .16em; margin-bottom: 7px; }
+  .transcript-header h1 { margin-top: 0; }
+  .transcript-header .sub { font-size: 13px; letter-spacing: .01em; }
+  .transcript-header .gpa-card { margin-top: 16px; }
+  .edit-report { margin-top: 0; }
+  .term { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .term h2 { font-family: var(--font-display); font-size: 16px; margin: 0; padding: 12px 16px; background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+  .lines { display: flex; flex-direction: column; }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .line:first-child { border-top: 0; }
+  .line .cname { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+  .chip { display: inline-block; min-width: 40px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 14px; text-align: center; flex: 0 0 auto; }
+  .chip.A { background: var(--good-bg); color: var(--good); }
+  .chip.B { background: var(--blue-bg); color: var(--blue); }
+  .chip.C { background: var(--mid-bg); color: var(--mid); }
+  .chip.D, .chip.E { background: var(--bad-bg); color: var(--bad); }
+  .chip.none { background: var(--surface-2); color: var(--ink-2); font-weight: 500; }
+  .empty { color: var(--ink-2); padding: 24px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+  @media (max-width: 560px) {
+    h1 { font-size: 26px; }
+    .transcript-header { padding-top: 0; }
+    .row { flex-wrap: wrap; }
+    .row select.cls { flex-basis: 100%; }
+    .row select.grd { flex: 1 1 120px; }
+  }
+</style>
+
+
+</head>
+<body>
+<div class="wrap" id="root"></div>
+
+<script>
+(function () {
+  const TERMS = ["Autumn 2024", "Spring 2025", "Summer 2025", "Autumn 2025", "Spring 2026", "Summer 2026", "Autumn 2026"];
+  const GRADES = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "E"];
+  const LS_MAIN = "student-grades-v1", LS_BANNER = "student-banner-v1", LS_MODE = "student-mode-v1";
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const root = document.getElementById("root");
+
+  let state = {
+    student: "",
+    catalog: ["MATH 3345 Foundations of Higher Mathematics", "Systems I", "Foundations II", "ECE"],
+    terms: {},
+    updatedAt: 0
+  };
+  let banner = null;               // { src, y, h, s, updatedAt }
+  let mode = "view";
+  let canEdit = false;
+  let loggedIn = false;
+  let ready = false;
+  let mainDoc = null, bannerDoc = null;
+  let saveTimer = null, bannerTimer = null;
+  let statusText = "";
+
+  const lsGet = k => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); return true; } catch (e) { return false; } };
+
+  /* ---------- theme from the picture ---------- */
+  function applyTheme() {
+    const st = document.documentElement.style;
+    st.setProperty("--ah", "0"); st.setProperty("--as", "100%");   // scarlet and gray, fixed
+  }
+  function pickColor(img) {
+    const c = document.createElement("canvas"); c.width = 48; c.height = 48;
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0, 48, 48);
+    const d = x.getImageData(0, 0, 48, 48).data;
+    let sx = 0, sy = 0, wsum = 0, ssum = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), v = mx, s = mx === 0 ? 0 : (mx - mn) / mx;
+      if (v < 0.15) continue;
+      const w = s * s * v;
+      let h = 0; const dl = mx - mn;
+      if (dl > 0) { if (mx === r) h = ((g - b) / dl) % 6; else if (mx === g) h = (b - r) / dl + 2; else h = (r - g) / dl + 4; h *= 60; if (h < 0) h += 360; }
+      const a = h * Math.PI / 180;
+      sx += Math.cos(a) * w; sy += Math.sin(a) * w; wsum += w; ssum += s * w;
+    }
+    if (wsum < 1) return { h: 210, s: 8 };
+    let h = Math.atan2(sy, sx) * 180 / Math.PI; if (h < 0) h += 360;
+    const s = Math.max(30, Math.min(65, (ssum / wsum) * 100));
+    return { h, s };
+  }
+  function processImage(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error("Could not read that file."));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("That file is not a picture this page can open."));
+        img.onload = () => {
+          const color = pickColor(img);
+          let scale = Math.min(1, 1400 / img.width);
+          let out = null;
+          for (let attempt = 0; attempt < 8 && !out; attempt++) {
+            let w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+            const maxH = Math.round(w * 0.6);
+            const c = document.createElement("canvas"); c.width = w; c.height = Math.min(h, maxH);
+            const x = c.getContext("2d"); x.fillStyle = "#888"; x.fillRect(0, 0, c.width, c.height);
+            x.drawImage(img, 0, (c.height - h) / 2, w, h);
+            for (const q of [0.82, 0.7, 0.58, 0.45]) {
+              const url = c.toDataURL("image/jpeg", q);
+              if (url.length <= 190000) { out = url; break; }
+            }
+            scale *= 0.8;
+          }
+          if (!out) reject(new Error("That picture is too large to store. Try a smaller one."));
+          else resolve({ src: out, y: 50, h: color.h, s: color.s });
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  /* ---------- persistence ---------- */
+  function setStatus(t) { statusText = t; const el = document.getElementById("status"); if (el) el.textContent = t; }
+  function writeMain() {
+    const snap = JSON.parse(JSON.stringify(state));
+    if (mainDoc) return mainDoc.set(snap);
+    return Promise.resolve();
+  }
+  function writeBanner() {
+    if (bannerDoc) return bannerDoc.set(banner ? JSON.parse(JSON.stringify(banner)) : { removed: true, updatedAt: Date.now() });
+    return Promise.resolve();
+  }
+  function flush() {
+    if (!ready || !canEdit) return;
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; writeMain().catch(() => {}); }
+    if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; writeBanner().catch(() => {}); }
+  }
+  function save(delay) {
+    if (!ready || !canEdit) return;
+    state.updatedAt = Date.now();
+    lsSet(LS_MAIN, state);                       // instant local copy, so nothing is lost if the tab closes
+    setStatus("Saving…");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      saveTimer = null;
+      try { await writeMain(); setStatus(mainDoc ? "All changes saved" : "Saved in this browser"); }
+      catch (e) { setStatus("Saved in this browser. Could not reach the online copy."); }
+    }, delay === undefined ? 400 : delay);
+  }
+  function saveBanner(delay) {
+    if (!ready || !canEdit) return;
+    if (banner) banner.updatedAt = Date.now();
+    if (!lsSet(LS_BANNER, banner ? banner : { removed: true, updatedAt: Date.now() })) setStatus("Picture is too big to keep in this browser");
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(async () => {
+      bannerTimer = null;
+      try { await writeBanner(); setStatus(bannerDoc ? "All changes saved" : "Saved in this browser"); }
+      catch (e) { setStatus("Picture saved in this browser. Could not reach the online copy."); }
+    }, delay === undefined ? 300 : delay);
+  }
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+
+  function adopt(d) {
+    if (!d || typeof d !== "object") return;
+    if (typeof d.student === "string") state.student = d.student;
+    if (Array.isArray(d.catalog)) state.catalog = d.catalog.filter(x => typeof x === "string" && x.trim());
+    state.updatedAt = d.updatedAt || 0;
+    state.terms = {};
+    for (const t of TERMS) {
+      const list = d.terms && Array.isArray(d.terms[t]) ? d.terms[t] : [];
+      state.terms[t] = list.map(e => ({ id: e.id || uid(), name: String(e.name || ""), grade: GRADES.includes(e.grade) ? e.grade : "", credits: Number(e.credits) > 0 ? Number(e.credits) : 3 }));
+    }
+  }
+  const newer = (a, b) => (a && (a.updatedAt || 0)) >= (b && (b.updatedAt || 0)) ? a : b;
+  async function load() {
+    let dbMain = null, dbBan = null, user = null;
+    try {
+      const claude = window.claude;
+      if (claude && claude.use) {
+        const db = await claude.use("db");
+        user = await claude.use("user");
+        if (db) {
+          mainDoc = db.doc("student/main"); bannerDoc = db.doc("student/banner");
+          const [a, b] = await Promise.all([mainDoc.get(), bannerDoc.get()]);
+          if (a.exists) dbMain = a.data();
+          if (b.exists) dbBan = b.data();
+        }
+      }
+    } catch (e) { mainDoc = null; bannerDoc = null; }
+    canEdit = mainDoc ? !!(user && user.isOwner && user.isOwner()) : true;
+    const locMain = canEdit ? lsGet(LS_MAIN) : null;
+    const locBan = canEdit ? lsGet(LS_BANNER) : null;
+    const pickMain = dbMain && locMain ? newer(dbMain, locMain) : (dbMain || locMain);
+    const pickBan = dbBan && locBan ? newer(dbBan, locBan) : (dbBan || locBan);
+    adopt(pickMain);
+    for (const t of TERMS) if (!state.terms[t]) state.terms[t] = [];
+    banner = pickBan && pickBan.src ? pickBan : null;
+    ready = true;
+    const m = canEdit ? lsGet(LS_MODE) : null;
+    mode = canEdit && mainDoc ? (m === "view" ? "view" : "edit") : "view";   // outside Claude there is no online store, so it always opens in student view
+    applyTheme();
+    render();
+    if (canEdit) {
+      // if this browser held newer changes than the online copy, send them up now
+      if (mainDoc && locMain && (!dbMain || (locMain.updatedAt || 0) > (dbMain.updatedAt || 0))) save(0);
+      if (bannerDoc && locBan && (!dbBan || (locBan.updatedAt || 0) > (dbBan.updatedAt || 0))) saveBanner(0);
+      setStatus(mainDoc ? "Changes save automatically" : "Changes save in this browser");
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  const POINTS = { "A": 4, "A-": 3.7, "B+": 3.3, "B": 3, "B-": 2.7, "C+": 2.3, "C": 2, "C-": 1.7, "D+": 1.3, "D": 1, "E": 0 };
+  const CREDITS = [1, 2, 3, 4, 5, 6];
+  function gpaOf(entries) {
+    let q = 0, c = 0;
+    for (const e of entries) { const p = POINTS[e.grade]; const cr = Number(e.credits); if (p !== undefined && cr > 0) { q += p * cr; c += cr; } }
+    return c ? { gpa: q / c, credits: c } : null;
+  }
+  function allEntries() { const out = []; for (const t of TERMS) for (const e of (state.terms[t] || [])) out.push(e); return out; }
+  function lastCompleted() {
+    for (let i = TERMS.length - 1; i >= 0; i--) { const l = state.terms[TERMS[i]] || []; if (l.length && l.every(e => e.grade)) return TERMS[i]; }
+    return null;
+  }
+  function tgpaText(t) {
+    if (lastCompleted() !== t) return "";
+    const g = gpaOf(state.terms[t]); return g ? "Semester GPA " + g.gpa.toFixed(2) : "";
+  }
+  function gpaInner() {
+    const g = gpaOf(allEntries());
+    return `<div><span class="k">Cumulative GPA</span><span class="v">${g ? g.gpa.toFixed(2) : "–"}</span></div>` +
+      `<div><span class="k">Completed credits</span><span class="v">${esc(String(completedCredits()))}</span></div>`;
+  }
+  function completedCredits() { let n = 0; for (const e of allEntries()) if (e.grade && e.grade !== "E" && Number(e.credits) > 0) n += Number(e.credits); return n; }
+  const gpaCard = () => `<div class="gpa-card" id="gpa-card">${gpaInner()}</div>`;
+  function refreshGpa() {
+    const c = document.getElementById("gpa-card"); if (c) c.innerHTML = gpaInner();
+    document.querySelectorAll("[data-tgpa]").forEach(el => { el.textContent = tgpaText(el.dataset.tgpa); });
+  }
+  const creditOptions = cur => { const l = CREDITS.slice(); if (cur && !l.includes(cur)) l.push(cur); l.sort((a, b) => a - b); return l.map(n => `<option value="${n}" ${n === cur ? "selected" : ""}>${n} credit ${n === 1 ? "hour" : "hours"}</option>`).join(""); };
+  const chip = g => g ? `<span class="chip ${esc(g[0])}">${esc(g)}</span>` : `<span class="chip none">Pending</span>`;
+  function bannerImg() {
+    return banner && banner.src ? `<div class="banner" id="banner"><img id="banner-img" alt="" src="${esc(banner.src)}" style="object-position:50% ${Number(banner.y) || 50}%"></div>` : "";
+  }
+  function renderView() {
+    const filled = TERMS.filter(t => (state.terms[t] || []).length);
+    const cards = filled.map(t => {
+      const lines = state.terms[t].map(e => `<div class="line"><span class="cname">${esc(e.name || "Untitled class")}<span class="cr">${esc(String(e.credits))} credit ${Number(e.credits) === 1 ? "hour" : "hours"}</span></span>${chip(e.grade)}</div>`).join("");
+      const tg = tgpaText(t);
+      return `<section class="term"><h2><span>${esc(t)}</span>${tg ? `<span class="tgpa">${esc(tg)}</span>` : ""}</h2><div class="lines">${lines}</div></section>`;
+    }).join("");
+    root.innerHTML = `
+      ${bannerImg()}
+      <header class="transcript-header">
+        <div class="transcript-kicker">ACADEMIC RECORD</div>
+        <h1 id="title">${esc(state.student || "Student")}</h1>
+        <div class="sub">Final grades · Autumn 2024 – Autumn 2026</div>
+        ${gpaCard()}
+      </header>
+      <div class="report">${cards || `<div class="empty">No grades have been entered yet.</div>`}</div>
+      <div style="text-align:right"><button class="btn quiet" id="logout">Log out</button></div>`;
+  }
+  const classOptions = cur => {
+    const names = state.catalog.slice(); if (cur && !names.includes(cur)) names.push(cur);
+    return `<option value="">Choose a class…</option>` + names.map(n => `<option value="${esc(n)}" ${n === cur ? "selected" : ""}>${esc(n)}</option>`).join("");
+  };
+  const gradeOptions = cur => `<option value="">Not graded yet</option>` + GRADES.map(g => `<option value="${esc(g)}" ${g === cur ? "selected" : ""}>${esc(g)}</option>`).join("");
+  function renderEdit() {
+    const tags = state.catalog.map((n, i) => `<span class="tag">${esc(n)}<button data-cat-del="${i}" aria-label="Remove ${esc(n)} from the list" title="Remove from list">✕</button></span>`).join("");
+    const cards = TERMS.map(t => {
+      const list = state.terms[t] || [];
+      const rows = list.map(e => `<div class="row" data-eid="${esc(e.id)}" data-term="${esc(t)}">
+          <select class="cls" aria-label="Class name">${classOptions(e.name)}</select>
+          <select class="crd" aria-label="Credit hours">${creditOptions(e.credits)}</select>
+          <select class="grd" aria-label="Final grade">${gradeOptions(e.grade)}</select>
+          <button class="btn quiet" data-del="${esc(e.id)}" data-term="${esc(t)}" aria-label="Remove class" title="Remove class">✕</button></div>`).join("");
+      return `<section class="panel"><div class="term-head"><h2>${esc(t)}</h2><span class="count"><span class="tgpa" data-tgpa="${esc(t)}">${esc(tgpaText(t))}</span>${list.length} ${list.length === 1 ? "class" : "classes"}</span></div>
+        <div class="rows">${rows || `<span class="hint">No classes yet.</span>`}</div>
+        <div><button class="btn" data-add="${esc(t)}">Add class</button></div></section>`;
+    }).join("");
+    const bannerBlock = banner && banner.src
+      ? `${bannerImg()}<div class="banner-tools">
+           <label class="btn" for="bfile">Change picture</label>
+           <button class="btn" id="b-remove">Remove picture</button>
+           <label class="pos">Move picture up or down <input type="range" id="b-pos" min="0" max="100" value="${Number(banner.y) || 50}"></label></div>`
+      : `<div class="banner banner-empty"><div><label class="btn primary" for="bfile">Add a banner picture</label></div></div>`;
+    root.innerHTML = `
+      <div class="editbar"><span><b>Edit mode.</b> <span id="status">${esc(statusText)}</span></span>
+        <span class="right"><button class="btn primary" id="to-view">View as student</button><button class="btn" id="logout">Log out</button></span></div>
+      ${bannerBlock}
+      <input class="visually-hidden" type="file" id="bfile" accept="image/*">
+      <div class="panel"><div class="field"><label for="sname">Student name</label>
+        <input class="name-input" type="text" id="sname" value="${esc(state.student)}" placeholder="Student name" autocomplete="off"></div></div>
+      ${gpaCard()}
+      <section class="panel"><h2>Class names</h2>
+        <div class="hint">These are the choices in each semester's class menu.</div>
+        <div class="tags">${tags || `<span class="hint">No class names yet.</span>`}</div>
+        <form class="add-row" id="cat-form"><input type="text" id="cat-new" placeholder="Add a class name" aria-label="New class name" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+      </section>
+      <div class="report edit-report">${cards}</div>`;
+  }
+  function render(keepScroll) {
+    const y = window.scrollY;
+    if (!loggedIn) renderLogin();
+    else if (mode === "edit" && canEdit) renderEdit(); else renderView();
+    window.scrollTo(0, keepScroll ? y : 0);
+  }
+  function renderLogin() {
+    root.innerHTML = `
+      ${bannerImg()}
+      <form class="login-card" id="login-form">
+        <div><div class="eyebrow">Grade report</div><h1>Log in</h1></div>
+        <div class="field"><label for="lu">Username</label><input type="text" id="lu" autocomplete="off"></div>
+        <div class="field"><label for="lp">Password</label><input type="password" id="lp" autocomplete="new-password"></div>
+        <button class="btn primary" type="submit">Log in</button>
+      </form>`;
+    const u = document.getElementById("lu"); if (u) u.focus({ preventScroll: true });
+  }
+  function setMode(m) { mode = m; if (canEdit) lsSet(LS_MODE, m); render(); }
+
+  /* ---------- events ---------- */
+  root.addEventListener("click", e => {
+    const t = e.target;
+    if (t.id === "logout") { flush(); loggedIn = false; render(); return; }
+    if (t.id === "to-view") { flush(); setMode("view"); return; }
+    if (t.id === "b-remove") { banner = null; applyTheme(); saveBanner(0); render(true); return; }
+    const add = t.closest("[data-add]");
+    if (add) { state.terms[add.dataset.add].push({ id: uid(), name: "", grade: "", credits: 3 }); save(); render(true); return; }
+    const del = t.closest("[data-del]");
+    if (del) { const l = state.terms[del.dataset.term]; const i = l.findIndex(x => x.id === del.dataset.del); if (i >= 0) l.splice(i, 1); save(); render(true); return; }
+    const cd = t.closest("[data-cat-del]");
+    if (cd) { state.catalog.splice(Number(cd.dataset.catDel), 1); save(); render(true); return; }
+    if (t.id === "title") titleClick();
+  });
+  root.addEventListener("submit", e => {
+    if (e.target.id === "login-form") { e.preventDefault(); loggedIn = true; render(); return; }
+    if (e.target.id !== "cat-form") return;
+    e.preventDefault();
+    const v = document.getElementById("cat-new").value.trim();
+    if (v && !state.catalog.includes(v)) { state.catalog.push(v); save(); render(true); document.getElementById("cat-new").focus(); }
+  });
+  root.addEventListener("input", e => {
+    if (e.target.id === "sname") { state.student = e.target.value; save(); }
+    if (e.target.id === "b-pos" && banner) {
+      banner.y = Number(e.target.value);
+      const im = document.getElementById("banner-img"); if (im) im.style.objectPosition = "50% " + banner.y + "%";
+      saveBanner(500);
+    }
+  });
+  root.addEventListener("change", async e => {
+    if (e.target.id === "bfile") {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      setStatus("Processing picture…");
+      try { banner = await processImage(f); applyTheme(); saveBanner(0); render(true); }
+      catch (err) { setStatus(err.message || "Could not use that picture."); }
+      return;
+    }
+    const row = e.target.closest("[data-eid]");
+    if (!row) return;
+    const entry = state.terms[row.dataset.term].find(x => x.id === row.dataset.eid);
+    if (!entry) return;
+    if (e.target.classList.contains("cls")) entry.name = e.target.value;
+    if (e.target.classList.contains("crd")) entry.credits = Number(e.target.value);
+    if (e.target.classList.contains("grd")) entry.grade = e.target.value;
+    save(0);
+    refreshGpa();
+  });
+
+  /* hidden ways back to edit mode: Ctrl/Cmd + Shift + E, or five quick taps on the student's name */
+  function goEdit() { if (canEdit && mode === "view") setMode("edit"); }
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "e") { e.preventDefault(); goEdit(); }
+  });
+  let taps = [];
+  function titleClick() {
+    const now = Date.now();
+    taps = taps.filter(x => now - x < 2500); taps.push(now);
+    if (taps.length >= 5) { taps = []; goEdit(); }
+  }
+
+  render();
+  load();
+})();
+</script>
+
+</body>
+</html>
